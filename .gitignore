@@ -1,0 +1,18 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+.env
+.lark-*.png
+
+# Runtime data: databases, snapshots, archives, caches and logs.
+# Only the data-source code and the hand-maintained theme config are tracked.
+data/*
+!data/*.py
+!data/theme_groups.json
+
+# Desktop app build output and dependencies
+node_modules/
+desktop/dist/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

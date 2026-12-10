@@ -1,0 +1,6 @@
+interface:
+  display_name: "A股消息面研究"
+  short_description: "检索并标准化可验证的A股公告与新闻证据"
+  default_prompt: "使用 $a-share-news-research 为候选A股检索可验证的最新消息，并输出结构化证据。"
+policy:
+  allow_implicit_invocation: true
