@@ -10,9 +10,3 @@ __pycache__/
 data/*
 !data/*.py
 !data/theme_groups.json
-
-# Desktop app build output and dependencies
-node_modules/
-desktop/dist/
-desktop/src-tauri/target/
-desktop/src-tauri/gen/
