@@ -19,8 +19,13 @@ logger = logging.getLogger(__name__)
 CN_TZ = timezone(timedelta(hours=8))
 
 # Default factor universe. Symbols use each source's own naming.
-DEFAULT_TENCENT = ("sh513310", "sh512480", "sh588200")      # target ETF, A-share semis, STAR chips
-DEFAULT_NAVER = ("005930", "000660")                          # Samsung Electronics, SK hynix
+# Holdings below are the fund's top 10 as of the 2026-09-30 quarterly report.
+DEFAULT_TENCENT = (
+    "sh513310", "sh512480", "sh588200",                       # target ETF, A-share semis, STAR chips
+    "sh688256", "sz002371", "sh688012", "sh603986",            # 寒武纪, 北方华创, 中微公司, 兆易创新
+    "sh688008", "sh688981", "sh688041",                        # 澜起科技, 中芯国际, 海光信息
+)
+DEFAULT_NAVER = ("005930", "000660", "036930")               # Samsung, SK hynix, Jusung Engineering
 DEFAULT_SINA = ("b_KOSPI", "fx_susdkrw", "fx_susdcnh", "hf_NQ", "gb_$sox")
 
 

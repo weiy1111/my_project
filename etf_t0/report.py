@@ -15,19 +15,29 @@ from typing import Any, Iterable, Sequence
 CN_TZ = timezone(timedelta(hours=8))
 TARGET = "sh513310"
 
-# Display order, label and group for every recorded symbol.
-FACTORS: tuple[tuple[str, str, str], ...] = (
-    (TARGET, "中韩半导体ETF 513310", "标的"),
-    ("iopv", "IOPV（较昨日净值）", "标的"),
-    ("kr000660", "SK 海力士", "韩股"),
-    ("kr005930", "三星电子", "韩股"),
-    ("b_KOSPI", "KOSPI", "韩股"),
-    ("sh512480", "半导体ETF 512480", "A股"),
-    ("sh588200", "科创芯片ETF 588200", "A股"),
-    ("hf_NQ", "纳指期货", "美股"),
-    ("gb_$sox", "费城半导体指数", "美股"),
-    ("fx_susdkrw", "美元兑韩元", "汇率"),
-    ("fx_susdcnh", "美元兑离岸人民币", "汇率"),
+# Display order, label, group and fund weight (% of NAV, 2026-09-30 quarterly
+# report top 10) for every recorded symbol. Weights drift between reports.
+HOLDINGS_AS_OF = "2026-09-30"
+FACTORS: tuple[tuple[str, str, str, float | None], ...] = (
+    (TARGET, "中韩半导体ETF 513310", "标的", None),
+    ("iopv", "IOPV（较昨日净值）", "标的", None),
+    ("kr000660", "SK 海力士", "韩股权重", 14.85),
+    ("kr005930", "三星电子", "韩股权重", 13.95),
+    ("kr036930", "周星工程 Jusung", "韩股权重", 3.55),
+    ("sh688256", "寒武纪", "A股权重", 6.73),
+    ("sz002371", "北方华创", "A股权重", 5.66),
+    ("sh688012", "中微公司", "A股权重", 5.07),
+    ("sh603986", "兆易创新", "A股权重", 5.02),
+    ("sh688008", "澜起科技", "A股权重", 4.92),
+    ("sh688981", "中芯国际", "A股权重", 4.84),
+    ("sh688041", "海光信息", "A股权重", 4.48),
+    ("b_KOSPI", "KOSPI", "韩股", None),
+    ("sh512480", "半导体ETF 512480", "A股", None),
+    ("sh588200", "科创芯片ETF 588200", "A股", None),
+    ("hf_NQ", "纳指期货", "美股", None),
+    ("gb_$sox", "费城半导体指数", "美股", None),
+    ("fx_susdkrw", "美元兑韩元", "汇率", None),
+    ("fx_susdcnh", "美元兑离岸人民币", "汇率", None),
 )
 STALE_SECONDS = 120
 
@@ -76,7 +86,7 @@ def build_report(db_path: str | Path, daily_bars: Sequence[dict] | None = None, 
                  now: datetime | None = None) -> dict[str, Any]:
     path = Path(db_path)
     now = now or datetime.now(CN_TZ)
-    meta = [{"symbol": s, "label": label, "group": group} for s, label, group in FACTORS]
+    meta = [{"symbol": s, "label": label, "group": group, "weight": weight} for s, label, group, weight in FACTORS]
     if not path.exists():
         return {"available": False, "message": "尚未开始记录：请先运行 scripts.run_etf_recorder", "factors_meta": meta}
 
@@ -168,6 +178,7 @@ def build_report(db_path: str | Path, daily_bars: Sequence[dict] | None = None, 
         "intraday": intraday,
         "factors": factors,
         "factors_meta": meta,
+        "holdings_as_of": HOLDINGS_AS_OF,
         "latest": latest_rows,
         "daily_premium": history[-60:],
         "stale_seconds": STALE_SECONDS,

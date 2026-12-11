@@ -29,7 +29,7 @@ ETF_T0_JS = r'''
 const t0n=(v,d=2)=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(d):'--';
 const t0pct=(v,d=2)=>typeof v==='number'&&Number.isFinite(v)?(v>0?'+':'')+v.toFixed(d)+'%':'--';
 const t0cls=v=>typeof v==='number'?(v>0?'t0-up':v<0?'t0-down':''):'';
-const T0_COLORS={sh513310:'#172b4d',iopv:'#1769c2',kr000660:'#e0832b',kr005930:'#7b4fd6',b_KOSPI:'#16835f',sh512480:'#b23a76',sh588200:'#8a6d1e',hf_NQ:'#5b7083','gb_$sox':'#9aa8b8',fx_susdkrw:'#2aa1b3',fx_susdcnh:'#c2a83e'};
+const T0_COLORS={sh513310:'#172b4d',iopv:'#1769c2',kr000660:'#e0832b',kr005930:'#7b4fd6',kr036930:'#c25b9e',b_KOSPI:'#16835f',sh512480:'#b23a76',sh588200:'#8a6d1e',sh688256:'#d9414d',sz002371:'#2f8f9d',sh688012:'#6b8e23',sh603986:'#a0522d',sh688008:'#4f6bd6',sh688981:'#00897b',sh688041:'#b8860b',hf_NQ:'#5b7083','gb_$sox':'#9aa8b8',fx_susdkrw:'#2aa1b3',fx_susdcnh:'#c2a83e'};
 const T0_DEFAULT_ON=new Set(['sh513310','iopv','kr000660','kr005930','b_KOSPI','sh512480']);
 let t0Timer=null,t0Hidden=null;
 const t0Min=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
@@ -95,7 +95,7 @@ function t0Body(p){
   const fs=p.factors_meta.filter(m=>p.factors[m.symbol]&&!t0Hidden.has(m.symbol)).map(m=>({name:m.label,color:T0_COLORS[m.symbol]||'#888',width:m.symbol==='sh513310'?2.4:1.5,dash:m.group==='汇率',points:p.factors[m.symbol]}));
   const legend=p.factors_meta.filter(m=>p.factors[m.symbol]).map(m=>`<label><input type="checkbox" ${t0Hidden.has(m.symbol)?'':'checked'} onchange="t0Toggle('${m.symbol}')"><i style="background:${T0_COLORS[m.symbol]||'#888'}"></i>${esc(m.label)}</label>`).join('');
   const factorChart=t0Chart(fs,{xMin:480,xMax:905,fmt:v=>t0n(v,2)+'%',zero:true,h:300});
-  const rows=p.latest.map(r=>{const stale=r.age_seconds==null||r.age_seconds>p.stale_seconds;return `<tr><td>${esc(r.label)}</td><td>${esc(r.group)}</td><td>${t0n(r.price,r.price>1000?0:r.price>100?2:4)}</td><td class="${t0cls(r.pct_change)}">${t0pct(r.pct_change)}</td><td>${esc((r.source_time||'--').replace('T',' ').slice(0,19))}</td><td class="${stale?'t0-warn':''}">${r.age_seconds==null?'未采集':stale?'未变化 '+Math.round(r.age_seconds/60)+' 分钟':'实时'}</td></tr>`}).join('');
+  const rows=p.latest.map(r=>{const stale=r.age_seconds==null||r.age_seconds>p.stale_seconds;return `<tr><td>${esc(r.label)}</td><td>${esc(r.group)}</td><td>${r.weight==null?'--':t0n(r.weight,2)+'%'}</td><td>${t0n(r.price,r.price>1000?0:r.price>100?2:4)}</td><td class="${t0cls(r.pct_change)}">${t0pct(r.pct_change)}</td><td>${esc((r.source_time||'--').replace('T',' ').slice(0,19))}</td><td class="${stale?'t0-warn':''}">${r.age_seconds==null?'未采集':stale?'未变化 '+Math.round(r.age_seconds/60)+' 分钟':'实时'}</td></tr>`}).join('');
   return `<div class="t0-cards">${cards.map(c=>`<div class="t0-card"><div class="k">${c[0]}</div><div class="v ${c[3]}">${c[1]}</div><div class="s">${c[2]}</div></div>`).join('')}</div>
   <div class="t0-grid">
    <div class="t0-box"><h2>价格与 IOPV</h2><div class="t0-note">价格和 IOPV 的距离就是溢价。橙色虚线 = IOPV 乘以近 ${st.hist_days||0} 日平均收盘溢价，可作为“常态溢价下的参考价”。</div>${priceChart}</div>
@@ -103,8 +103,8 @@ function t0Body(p){
   </div>
   <div class="t0-box"><h2>候选影响因子 · 当日涨跌幅</h2><div class="t0-note">横轴为北京时间 08:00–15:05。韩股 08:00–14:30 交易（含 A 股午休），A 股 ETF 09:30–15:00。汇率为虚线。勾选切换显示；悬停查看同一分钟各因子数值。</div><div class="t0-legend">${legend}</div>${factorChart}</div>
   <div class="t0-box"><h2>近 60 日收盘溢价</h2><div class="t0-note">收盘价 ÷ 当日公布净值 − 1。红色 ≥8%，橙色 5%–8%。虚线为当前实时溢价（相对 IOPV，口径近似）。</div>${t0PremiumBars(p.daily_premium||[],st.current)}</div>
-  <div class="t0-box"><h2>因子最新值</h2><table class="t0-table"><thead><tr><th>因子</th><th>分组</th><th>最新值</th><th>涨跌幅</th><th>数据源时间</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table>
-  <div class="t0-note" style="margin-top:10px">数据日期 ${esc(p.date)} · 本日记录 ${status.rows} 行 · 只在数值变化时写入，休市品种显示“未变化”属正常。</div></div>
+  <div class="t0-box"><h2>因子最新值</h2><table class="t0-table"><thead><tr><th>因子</th><th>分组</th><th>基金持仓权重</th><th>最新值</th><th>涨跌幅</th><th>数据源时间</th><th>状态</th></tr></thead><tbody>${rows}</tbody></table>
+  <div class="t0-note" style="margin-top:10px">数据日期 ${esc(p.date)} · 本日记录 ${status.rows} 行 · 只在数值变化时写入，休市品种显示“未变化”属正常。持仓权重来自 ${esc(p.holdings_as_of||'--')} 季报前十大持仓，之后会有漂移。</div></div>
   <div class="t0-banner">本页只展示记录数据，不是买卖信号。影响因子的权重和领先关系需积累 1–2 周数据后回归验证；网格与买卖点规则尚未回测。</div>`;
 }
 function t0Toggle(symbol){t0Hidden.has(symbol)?t0Hidden.delete(symbol):t0Hidden.add(symbol);t0Refresh()}
