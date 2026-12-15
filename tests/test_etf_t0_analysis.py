@@ -66,3 +66,18 @@ def test_grid_replay_round_trip():
     assert res["step"] == 0.03
     assert [t[1] for t in res["trades"]] == ["买", "卖"]
     assert res["open_lots"] == 0 and round(res["pnl_pct"], 3) == round(0.030 / 3.7 * 100, 3)
+
+
+def test_suspension_is_reported_and_excluded(tmp_path):
+    import sqlite3
+
+    db = tmp_path / "f.db"
+    _fill(db, with_holdings=True)
+    # Simulate a morning suspension: frozen price, empty book, between 09:30 and 10:30.
+    with sqlite3.connect(db) as conn:
+        conn.execute("""UPDATE quotes SET price=3.81, bid1=0, ask1=0
+                        WHERE symbol='sh513310' AND observed_at < '2026-12-11T10:30:00'""")
+    text = "\n".join(analyze(db, "2026-12-11"))
+    assert "疑似停牌" in text and "09:30:10–10:29:50" in text
+    assert "首个有效价" in text      # the overview starts after the suspension
+    assert "3.81  高" not in text    # frozen price is not reported as the open

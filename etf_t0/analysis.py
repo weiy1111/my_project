@@ -52,6 +52,7 @@ def _returns(frame: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
 
 
 def _ols(y: str, xs: list[str], data: pd.DataFrame) -> tuple[np.ndarray, float]:
+    data = data.dropna(subset=[y] + xs)
     X = np.column_stack([np.ones(len(data))] + [data[c] for c in xs])
     beta, *_ = np.linalg.lstsq(X, data[y], rcond=None)
     total = ((data[y] - data[y].mean()) ** 2).sum()
@@ -87,6 +88,35 @@ def _grid_replay(sess: pd.DataFrame, step_pct: float, levels: int = 5, start: st
             "open_lots": len(held), "open_pct": open_pnl / center * 100}
 
 
+def _halt_mask(s10: pd.DataFrame) -> pd.Series:
+    """True for continuous-session samples with an empty order book (suspension).
+
+    During a suspension the quote keeps the last price, so price-based statistics
+    would treat a frozen price as real trading. The closing minute is excluded:
+    the book legitimately empties right after 15:00.
+    """
+    t = s10.index.time
+    in_session = (((t >= pd.Timestamp("09:30:10").time()) & (t <= pd.Timestamp("11:30").time()))
+                  | ((t >= pd.Timestamp("13:00:10").time()) & (t < pd.Timestamp("14:59:30").time())))
+    empty = (s10["bid1"].fillna(0) <= 0) & (s10["ask1"].fillna(0) <= 0)
+    return pd.Series(in_session & empty.to_numpy(), index=s10.index)
+
+
+def _periods(mask: pd.Series, min_samples: int = 3) -> list[tuple[pd.Timestamp, pd.Timestamp]]:
+    runs, start, count, last = [], None, 0, None
+    for ts, flag in mask.items():
+        if flag:
+            start = ts if start is None else start
+            count, last = count + 1, ts
+        elif start is not None:
+            if count >= min_samples:
+                runs.append((start, last))
+            start, count = None, 0
+    if start is not None and count >= min_samples:
+        runs.append((start, last))
+    return runs
+
+
 def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
     day = day or latest_day(db_path)
     if not day:
@@ -97,18 +127,24 @@ def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
     rule = "=" * 72
 
     s10 = _panel(raw)
+    halted = _halt_mask(s10)
+    halts = _periods(halted)
+    # A frozen price is not a trade: blank ETF price fields while suspended.
+    s10.loc[halted, [TARGET, "premium_pct", "bid1", "ask1"]] = np.nan
     sess = s10.between_time("09:30:10", "15:00:00").dropna(subset=[TARGET, "iopv"])
     if len(sess) < 30:
         return [f"{day}: 交易时段只有 {len(sess)} 个 10 秒样本，数据不足"]
 
     # 0. overview ------------------------------------------------------------
     say(f"{rule}\n0. {day} 概况")
+    for start, end in halts:
+        say(f"注意：{start.time()}–{end.time()} 无成交、无盘口（疑似停牌），这段时间的价格和溢价已从分析中排除")
     px, pr = sess[TARGET], sess["premium_pct"]
     pc = sess["prev_close"].iloc[0]
     late_start = sess.index[0].time() > pd.Timestamp("09:35").time()
     if late_start:
-        say(f"注意：当日记录从 {sess.index[0].time()} 才开始，下面的“开/高/低”只代表记录时段，不是全天")
-    say(f"513310 昨收 {pc}  {'记录首笔' if late_start else '开'} {px.iloc[0]}  高 {px.max()}  低 {px.min()}  "
+        say(f"注意：当日首个有效成交样本在 {sess.index[0].time()}，下面的“开/高/低”只代表之后的时段")
+    say(f"513310 昨收 {pc}  {'首个有效价' if late_start else '开'} {px.iloc[0]}  高 {px.max()}  低 {px.min()}  "
         f"收 {px.iloc[-1]}  涨跌 {(px.iloc[-1] / pc - 1) * 100:+.2f}%  振幅 {(px.max() / px.min() - 1) * 100:.2f}%")
     say(f"成交额 {sess['amount'].iloc[-1] / 1e8:.1f} 亿  IOPV {sess['iopv'].iloc[0]:.4f} → {sess['iopv'].iloc[-1]:.4f}"
         f"（较昨日净值 {(sess['iopv'].iloc[-1] / sess['nav'].iloc[-1] - 1) * 100:+.2f}%）")
@@ -133,7 +169,7 @@ def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
     say(f"{rule}\n1. IOPV 由什么解释（韩股和 A 股同时交易的时段）")
     base = [c for c in ("iopv", TARGET, "sh512480", "sh588200", "b_KOSPI", "fx_susdkrw") if c in s10]
     both = s10.resample("1min").last().between_time("09:31", "14:30").dropna(subset=["iopv"] + holdings)
-    R = _returns(both, base + holdings).dropna()
+    R = _returns(both, base + holdings).dropna(subset=["iopv"] + holdings)
     if len(R) < 30:
         say(f"样本只有 {len(R)} 分钟，跳过")
     else:
@@ -203,6 +239,9 @@ def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
         say(f"  开盘 30 分钟区间 {orb.min():.3f} ~ {orb.max():.3f}；之后 {rest.min():.3f} ~ {rest.max():.3f} → "
             f"{'、'.join(breaks) or '未突破'}")
     book = sess[(sess["bid1"] > 0) & (sess["ask1"] > 0)]
+    # The lunch break has no new quotes; forward-filled rows would repeat the 11:30 spread.
+    lunch = (book.index.time > pd.Timestamp("11:30").time()) & (book.index.time < pd.Timestamp("13:00").time())
+    book = book[~lunch]
     tick = (book["ask1"] - book["bid1"]).round(3)
     say(f"  买卖价差 1 个价位的时间占 {(tick == 0.001).mean() * 100:.0f}%")
 
