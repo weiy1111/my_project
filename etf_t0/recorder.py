@@ -42,11 +42,15 @@ class RecorderConfig:
 
 class FactorRecorder:
     def __init__(self, sources: QuoteSources, store: FactorStore, config: RecorderConfig | None = None,
-                 clock: Callable[[], datetime] | None = None) -> None:
+                 clock: Callable[[], datetime] | None = None,
+                 on_cycle: Callable[[datetime, list[dict], list[str]], Any] | None = None) -> None:
         self.sources = sources
         self.store = store
         self.config = config or RecorderConfig()
         self.clock = clock or (lambda: datetime.now(CN_TZ))
+        # Optional hook (e.g. the paper signal engine) called after every cycle with
+        # all rows fetched in that cycle and the sources that answered.
+        self.on_cycle = on_cycle
         self._last: dict[str, tuple] = {}
         self._failures: dict[str, int] = {}
         self._retry_at: dict[str, float] = {}
@@ -86,6 +90,8 @@ class FactorRecorder:
         now = self.clock()
         observed_at = now.isoformat()
         stats = {"fetched": 0, "written": 0, "errors": 0}
+        cycle_rows: list[dict] = []
+        ok_sources: list[str] = []
         for source in self.sources.names():
             if time.monotonic() < self._retry_at.get(source, 0.0):
                 continue
@@ -102,7 +108,14 @@ class FactorRecorder:
             self._failures[source] = 0
             stats["fetched"] += len(rows)
             stats["written"] += self.store.append(observed_at, self.changed_rows(rows))
+            cycle_rows.extend(rows)
+            ok_sources.append(source)
         self._refresh_nav(now)
+        if self.on_cycle is not None:
+            try:
+                self.on_cycle(now, cycle_rows, ok_sources)
+            except Exception:  # a strategy bug must never stop data recording
+                logger.exception("on_cycle hook failed")
         return stats
 
     def _refresh_nav(self, now: datetime) -> None:

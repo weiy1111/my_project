@@ -5,6 +5,7 @@ monitor's ``monitor.db`` write lock.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 from typing import Any, Iterable
@@ -28,6 +29,11 @@ class FactorStore:
             conn.execute("""CREATE TABLE IF NOT EXISTS nav_history (
                 fund_code TEXT NOT NULL, date TEXT NOT NULL, nav REAL NOT NULL, pct_change REAL,
                 PRIMARY KEY(fund_code, date))""")
+            # Simulated (paper) strategy signals; see etf_t0/signals.py.
+            conn.execute("""CREATE TABLE IF NOT EXISTS paper_signals (
+                day TEXT NOT NULL, ts TEXT NOT NULL, kind TEXT NOT NULL, reason TEXT NOT NULL,
+                price REAL, premium REAL, iopv REAL, ret_pct REAL, detail_json TEXT,
+                PRIMARY KEY(ts, kind))""")
         self._columns = ("observed_at",) + ROW_FIELDS
 
     def _connect(self) -> sqlite3.Connection:
@@ -50,3 +56,19 @@ class FactorStore:
             conn.executemany("INSERT OR REPLACE INTO nav_history(fund_code, date, nav, pct_change) VALUES (?,?,?,?)",
                              values)
         return len(values)
+
+    def record_signal(self, signal: dict[str, Any]) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """INSERT OR IGNORE INTO paper_signals(day, ts, kind, reason, price, premium, iopv, ret_pct, detail_json)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                (signal["day"], signal["ts"], signal["kind"], signal["reason"], signal.get("price"),
+                 signal.get("premium"), signal.get("iopv"), signal.get("ret_pct"),
+                 json.dumps(signal.get("detail") or {}, ensure_ascii=False, default=str)),
+            )
+
+    def signals_for_day(self, day: str) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute("SELECT * FROM paper_signals WHERE day=? ORDER BY ts", (day,)).fetchall()
+        return [dict(r) for r in rows]
