@@ -117,21 +117,117 @@ def _periods(mask: pd.Series, min_samples: int = 3) -> list[tuple[pd.Timestamp, 
     return runs
 
 
-def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
-    day = day or latest_day(db_path)
-    if not day:
-        return ["记录文件中还没有 513310 行情"]
+def _prepare(db_path: str | Path, day: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, list]:
+    """Load one day; return (raw rows, 10 s panel, continuous-session panel, suspensions)."""
     raw = load_day(db_path, day)
-    out: list[str] = []
-    say = out.append
-    rule = "=" * 72
-
     s10 = _panel(raw)
     halted = _halt_mask(s10)
     halts = _periods(halted)
     # A frozen price is not a trade: blank ETF price fields while suspended.
     s10.loc[halted, [TARGET, "premium_pct", "bid1", "ask1"]] = np.nan
     sess = s10.between_time("09:30:10", "15:00:00").dropna(subset=[TARGET, "iopv"])
+    return raw, s10, sess, halts
+
+
+def _previous_nav(db_path: str | Path, day: str) -> tuple[str, float] | None:
+    with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:
+        row = conn.execute("SELECT date, nav FROM nav_history WHERE fund_code='513310' AND date < ? "
+                           "ORDER BY date DESC LIMIT 1", (day,)).fetchone()
+    return (row[0], row[1]) if row else None
+
+
+def premium_rhythm(db_path: str | Path, day: str, prepared=None) -> dict | None:
+    """When the premium peaks and bottoms within the day, and what that did to the price.
+
+    Uses continuous-session minutes only (09:30–11:30, 13:00–14:57); suspended
+    minutes and the closing auction are excluded.
+    """
+    raw, _s10, sess, halts = prepared or _prepare(db_path, day)
+    m = sess["premium_pct"].resample("1min").last().dropna()
+    m = m[(m.index.time <= pd.Timestamp("11:30").time()) | (m.index.time >= pd.Timestamp("13:00").time())]
+    m = m.between_time("09:30", "14:57")
+    if len(m) < 10:
+        return None
+    price = sess[TARGET].resample("1min").last()
+    iopv = sess["iopv"].resample("1min").last()
+    am, pm = m.between_time("09:30", "11:30"), m.between_time("13:00", "14:57")
+    peak, low, last = m.idxmax(), m.idxmin(), m.index[-1]
+    prev = _previous_nav(db_path, day)
+    # Before 09:15 the quote still describes the previous session, whose
+    # prev_close is two days old; use the value seen during today's session.
+    etf_rows = raw[(raw.symbol == TARGET) & (raw.ts.dt.time >= pd.Timestamp("09:15").time())]
+    prev_close = etf_rows["prev_close"].dropna()
+    prev_premium = None
+    if prev and len(prev_close) and prev[1]:
+        prev_premium = round((float(prev_close.iloc[-1]) / prev[1] - 1) * 100, 2)
+    recorded_from = raw.loc[raw.symbol == TARGET, "ts"].min()
+    return {
+        "date": day,
+        "first_time": m.index[0].strftime("%H:%M"), "first": m.iloc[0],
+        "peak_time": peak.strftime("%H:%M"), "peak": m[peak],
+        "low_time": low.strftime("%H:%M"), "low": m[low],
+        "last_time": last.strftime("%H:%M"), "last": m[last],
+        "am_mean": am.mean() if len(am) else None,
+        "pm_mean": pm.mean() if len(pm) else None,
+        "peak_in_am": peak.time() <= pd.Timestamp("11:30").time(),
+        "low_in_pm": low.time() >= pd.Timestamp("13:00").time(),
+        "peak_to_last_price": (price[last] / price[peak] - 1) * 100,
+        "peak_to_last_iopv": (iopv[last] / iopv[peak] - 1) * 100,
+        # Complete = recorded from before the open through the close (a suspension is fine).
+        "complete": (recorded_from.time() <= pd.Timestamp("09:31").time()
+                     and last.time() >= pd.Timestamp("14:50").time()),
+        "halts": [(s.strftime("%H:%M"), e.strftime("%H:%M")) for s, e in halts],
+        "prev_nav_date": prev[0] if prev else None,
+        "prev_close_premium": prev_premium,
+    }
+
+
+def _fmt(value, spec: str = "+.2f", suffix: str = "%") -> str:
+    return "--" if value is None or (isinstance(value, float) and np.isnan(value)) else f"{value:{spec}}{suffix}"
+
+
+def rhythm_summary(db_path: str | Path) -> list[str]:
+    with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:
+        days = [r[0] for r in conn.execute(
+            "SELECT DISTINCT substr(observed_at, 1, 10) FROM quotes WHERE symbol=? ORDER BY 1", (TARGET,))]
+    out = ["溢价日内节奏汇总（只统计连续竞价时段；停牌和集合竞价已排除）",
+           f"{'日期':10s} {'前日收盘溢价':>10s} {'开盘停牌':>12s} {'首个':>12s} {'最高(时间)':>16s} {'最低(时间)':>16s} "
+           f"{'上午均值':>8s} {'下午均值':>8s} {'高点到收盘 价格/IOPV':>20s}"]
+    complete = []
+    for day in days:
+        r = premium_rhythm(db_path, day)
+        if not r:
+            out.append(f"{day:10s} 数据不足")
+            continue
+        halt = "、".join(f"{s}-{e}" for s, e in r["halts"]) or "无"
+        tail = "" if r["complete"] else f"  （记录 {r['first_time']}–{r['last_time']}，不完整，不计入统计）"
+        out.append(
+            f"{day:10s} {_fmt(r['prev_close_premium'], '.2f'):>10s} {halt:>12s} "
+            f"{r['first_time']} {_fmt(r['first'], '.2f'):>6s} {_fmt(r['peak'], '.2f'):>8s}({r['peak_time']}) "
+            f"{_fmt(r['low'], '.2f'):>8s}({r['low_time']}) {_fmt(r['am_mean'], '.2f'):>8s} {_fmt(r['pm_mean'], '.2f'):>8s} "
+            f"{_fmt(r['peak_to_last_price']):>9s}/{_fmt(r['peak_to_last_iopv'])}{tail}")
+        if r["complete"]:
+            complete.append(r)
+    if complete:
+        n = len(complete)
+        out.append(f"完整交易日 {n} 天：溢价高点在上午 {sum(r['peak_in_am'] for r in complete)}/{n} 天，"
+                   f"低点在下午 {sum(r['low_in_pm'] for r in complete)}/{n} 天；"
+                   f"下午均值低于上午 {sum(1 for r in complete if r['am_mean'] is not None and r['pm_mean'] is not None and r['pm_mean'] < r['am_mean'])}/{n} 天；"
+                   f"高点到收盘价格下跌 {sum(1 for r in complete if r['peak_to_last_price'] < 0)}/{n} 天")
+    out.append("停牌以记录数据中“连续竞价时段盘口为空”判断，请以基金公司公告为准")
+    return out
+
+
+def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
+    day = day or latest_day(db_path)
+    if not day:
+        return ["记录文件中还没有 513310 行情"]
+    out: list[str] = []
+    say = out.append
+    rule = "=" * 72
+
+    prepared = _prepare(db_path, day)
+    raw, s10, sess, halts = prepared
     if len(sess) < 30:
         return [f"{day}: 交易时段只有 {len(sess)} 个 10 秒样本，数据不足"]
 
@@ -256,4 +352,20 @@ def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
         say(f"  间距 {step_pct}%（{res['step']:.3f} 元，中心 {res['center']:.3f}）：买 {buys} 次 卖 "
             f"{len(res['trades']) - buys} 次，已完成往返 {res['pnl_pct']:+.2f}%·档，收盘未平 {res['open_lots']} 档"
             f"（浮动 {res['open_pct']:+.2f}%·档）")
+
+    # 6. premium rhythm ----------------------------------------------------------
+    say(f"{rule}\n6. 溢价日内节奏（连续竞价时段，停牌和集合竞价已排除）")
+    r = premium_rhythm(db_path, day, prepared)
+    if not r:
+        say("  数据不足，跳过")
+        return out
+    halt = "、".join(f"{s}–{e}" for s, e in r["halts"]) or "无"
+    say(f"  前一交易日（{r['prev_nav_date'] or '--'}）收盘溢价 {_fmt(r['prev_close_premium'])}；当日停牌：{halt}")
+    say(f"  首个 {r['first_time']} {_fmt(r['first'])}  最高 {_fmt(r['peak'])}（{r['peak_time']}）  "
+        f"最低 {_fmt(r['low'])}（{r['low_time']}）  最新 {_fmt(r['last'])}（{r['last_time']}）")
+    say(f"  上午均值 {_fmt(r['am_mean'])}  下午均值 {_fmt(r['pm_mean'])}  "
+        f"高点在上午：{'是' if r['peak_in_am'] else '否'}  低点在下午：{'是' if r['low_in_pm'] else '否'}")
+    say(f"  从溢价高点到最新：价格 {_fmt(r['peak_to_last_price'])}  IOPV {_fmt(r['peak_to_last_iopv'])}"
+        + ("" if r["complete"] else "（当日记录不完整或尚未收盘）"))
+    say("  跨日汇总：python -m scripts.analyze_etf_t0 --summary")
     return out

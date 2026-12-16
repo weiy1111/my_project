@@ -81,3 +81,39 @@ def test_suspension_is_reported_and_excluded(tmp_path):
     assert "疑似停牌" in text and "09:30:10–10:29:50" in text
     assert "首个有效价" in text      # the overview starts after the suspension
     assert "3.81  高" not in text    # frozen price is not reported as the open
+
+
+def _fill_rhythm(db):
+    """Premium rises to a 10:30 peak, then falls to a 14:40 low; IOPV is flat."""
+    store = FactorStore(db)
+    store.upsert_nav("513310", [{"date": "2026-12-10", "nav": 3.5}])
+    start = datetime(2026, 12, 11, 9, 30, 10, tzinfo=CN_TZ)
+    for i in range(int(5.5 * 360)):
+        ts = start + timedelta(seconds=10 * i)
+        minutes = (ts.hour * 60 + ts.minute) - (9 * 60 + 30)
+        if ts.time() > datetime(2026, 1, 1, 15, 0).time():
+            break
+        premium = 10 + 2 * max(0, 1 - abs(minutes - 60) / 60) - (1.0 if 13 * 60 + 30 <= ts.hour * 60 + ts.minute <= 14 * 60 + 45 else 0)
+        price = round(3.3 * (1 + premium / 100), 3)
+        store.append(ts.isoformat(), [{"symbol": "sh513310", "name": "513310", "source": "t", "price": price,
+                                       "prev_close": 3.81, "pct_change": 0, "volume": 1e6 + i, "amount": 3.7e6 + i,
+                                       "bid1": round(price - 0.001, 3), "ask1": price, "iopv": 3.3,
+                                       "premium_pct": round(premium, 2), "nav": 3.5}])
+
+
+def test_premium_rhythm_and_summary(tmp_path):
+    from etf_t0.analysis import premium_rhythm, rhythm_summary
+
+    db = tmp_path / "f.db"
+    _fill_rhythm(db)
+    r = premium_rhythm(db, "2026-12-11")
+    assert r["peak_time"] == "10:30" and r["peak"] == 12.0
+    assert r["low_in_pm"] and r["low"] == 9.0 and "13:30" <= r["low_time"] <= "14:45"
+    assert r["peak_in_am"] and r["pm_mean"] < r["am_mean"]
+    assert r["peak_to_last_price"] < 0 and abs(r["peak_to_last_iopv"]) < 1e-9
+    assert r["prev_nav_date"] == "2026-12-10" and r["prev_close_premium"] == 8.86
+    assert r["complete"] and r["halts"] == []
+
+    text = "\n".join(rhythm_summary(db))
+    assert "2026-12-11" in text and "完整交易日 1 天：溢价高点在上午 1/1 天" in text
+    assert "6. 溢价日内节奏" in "\n".join(analyze(db, "2026-12-11"))
