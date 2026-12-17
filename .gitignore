@@ -10,3 +10,7 @@ __pycache__/
 data/*
 !data/*.py
 !data/theme_groups.json
+
+# Local tooling state (codegraph index, omo session/plans).
+.codegraph/
+.omo/
