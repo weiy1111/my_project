@@ -263,7 +263,7 @@ def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
 
     # 1. what explains IOPV --------------------------------------------------
     say(f"{rule}\n1. IOPV 由什么解释（韩股和 A 股同时交易的时段）")
-    base = [c for c in ("iopv", TARGET, "sh512480", "sh588200", "b_KOSPI", "fx_susdkrw") if c in s10]
+    base = [c for c in ("iopv", TARGET, "sh512480", "sh588200", "sh512800", "b_KOSPI", "fx_susdkrw") if c in s10]
     both = s10.resample("1min").last().between_time("09:31", "14:30").dropna(subset=["iopv"] + holdings)
     R = _returns(both, base + holdings).dropna(subset=["iopv"] + holdings)
     if len(R) < 30:
@@ -299,7 +299,7 @@ def analyze(db_path: str | Path, day: str | None = None) -> list[str]:
         if len(r) < 30:
             continue
         say(f" [{freq}] 样本 {len(r)}  显著阈值 ±{2 / np.sqrt(len(r)):.2f}")
-        for f in ("iopv", "A_basket", "K_basket", "sh512480"):
+        for f in ("iopv", "A_basket", "K_basket", "sh512480", "sh512800"):
             if f in r:
                 say(f"   {f:9s} " + " ".join(f"{lag:+d}:{r[TARGET].corr(r[f].shift(lag)):+.2f}" for lag in lags))
 

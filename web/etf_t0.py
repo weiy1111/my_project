@@ -29,7 +29,7 @@ ETF_T0_JS = r'''
 const t0n=(v,d=2)=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(d):'--';
 const t0pct=(v,d=2)=>typeof v==='number'&&Number.isFinite(v)?(v>0?'+':'')+v.toFixed(d)+'%':'--';
 const t0cls=v=>typeof v==='number'?(v>0?'t0-up':v<0?'t0-down':''):'';
-const T0_COLORS={sh513310:'#172b4d',iopv:'#1769c2',kr000660:'#e0832b',kr005930:'#7b4fd6',kr036930:'#c25b9e',b_KOSPI:'#16835f',sh512480:'#b23a76',sh588200:'#8a6d1e',sh688256:'#d9414d',sz002371:'#2f8f9d',sh688012:'#6b8e23',sh603986:'#a0522d',sh688008:'#4f6bd6',sh688981:'#00897b',sh688041:'#b8860b',hf_NQ:'#5b7083','gb_$sox':'#9aa8b8',fx_susdkrw:'#2aa1b3',fx_susdcnh:'#c2a83e'};
+const T0_COLORS={sh513310:'#172b4d',iopv:'#1769c2',kr000660:'#e0832b',kr005930:'#7b4fd6',kr036930:'#c25b9e',b_KOSPI:'#16835f',sh512480:'#b23a76',sh588200:'#8a6d1e',sh512800:'#c0392b',sh688256:'#d9414d',sz002371:'#2f8f9d',sh688012:'#6b8e23',sh603986:'#a0522d',sh688008:'#4f6bd6',sh688981:'#00897b',sh688041:'#b8860b',hf_NQ:'#5b7083','gb_$sox':'#9aa8b8',fx_susdkrw:'#2aa1b3',fx_susdcnh:'#c2a83e'};
 const T0_DEFAULT_ON=new Set(['sh513310','iopv','kr000660','kr005930','b_KOSPI','sh512480']);
 let t0Timer=null,t0Hidden=null;
 const t0Min=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};

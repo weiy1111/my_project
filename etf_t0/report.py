@@ -34,6 +34,7 @@ FACTORS: tuple[tuple[str, str, str, float | None], ...] = (
     ("b_KOSPI", "KOSPI", "韩股", None),
     ("sh512480", "半导体ETF 512480", "A股", None),
     ("sh588200", "科创芯片ETF 588200", "A股", None),
+    ("sh512800", "银行ETF 512800", "A股对手盘", None),
     ("hf_NQ", "纳指期货", "美股", None),
     ("gb_$sox", "费城半导体指数", "美股", None),
     ("fx_susdkrw", "美元兑韩元", "汇率", None),
