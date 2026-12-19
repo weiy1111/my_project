@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Auto-Fire Citadel Turrets</name>
+  <author>weiy</author>
+  <packageId>weiy.autofirecitadelturrets</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <description>Adds three standalone, buildable auto-fire turrets based on Fortification Industrial - Citadel: a twin machine gun turret, an autocannon turret, and a chemfuel-powered incendiary autocannon turret.
+
+Each turret has a toggleable auto-fire mode. With auto-fire mode enabled, the turret automatically acquires and fires at hostile targets without an operator. With auto-fire mode disabled, a colonist must enter the turret to operate it.
+
+The incendiary autocannon fires explosive chemfuel shells that ignite targets and terrain. Its flames can spread to friendlies, buildings, crops and other flammables, so site it carefully.
+
+Models and icons are reused from Fortification Industrial - Citadel by AobaKuma. The autocannon sound is reused from Fortifications - Industrial. No original mods or DLC are required.</description>
+</ModMetaData>
