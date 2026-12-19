@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <AFT_TwinMG_Turret.label>自动机枪炮塔</AFT_TwinMG_Turret.label>
+  <AFT_TwinMG_Turret.description>安装在半埋混凝土基座上的自动机枪炮塔，外观沿用《Fortification Industrial - Citadel》的双联装机枪炮塔。\n\n开启自动射击模式后，即使没有炮手也会自动索敌并开火；关闭后需要炮手进入炮塔才能运作。无法接受直接命令。\n\n这是永久性建筑，请谨慎选址。</AFT_TwinMG_Turret.description>
+  <AFT_TwinMG_Gun.label>双联装机枪</AFT_TwinMG_Gun.label>
+  <AFT_TwinMG_Gun.description>安装在装甲炮塔上的双联装机枪。</AFT_TwinMG_Gun.description>
+  <AFT_Autocannon_Turret.label>自动机炮炮塔</AFT_Autocannon_Turret.label>
+  <AFT_Autocannon_Turret.description>安装在半埋混凝土基座上的自动机炮炮塔，外观沿用《Fortification Industrial - Citadel》的机炮炮塔。\n\n开启自动射击模式后，即使没有炮手也会自动索敌并开火；关闭后需要炮手进入炮塔才能运作。无法接受直接命令。\n\n这是永久性建筑，请谨慎选址。</AFT_Autocannon_Turret.description>
+  <AFT_Autocannon_Gun.label>机炮</AFT_Autocannon_Gun.label>
+  <AFT_Autocannon_Gun.description>安装在装甲炮塔上的机炮。</AFT_Autocannon_Gun.description>
+  <AFT_Autocannon_Incendiary_Turret.label>自动燃烧弹机炮炮塔</AFT_Autocannon_Incendiary_Turret.label>
+  <AFT_Autocannon_Incendiary_Turret.description>安装在半埋混凝土基座上的自动机炮炮塔燃烧弹型号，外观沿用《Fortification Industrial - Citadel》的机炮炮塔。\n\n开启自动射击模式后，即使没有炮手也会自动索敌并开火；关闭后需要炮手进入炮塔才能运作。无法接受直接命令。\n\n这座炮塔发射装有化合燃料的燃烧弹，会点燃目标及周围地形；火焰可能蔓延到友军、建筑、农作物和其他可燃物。\n\n这是永久性建筑，请谨慎选址。</AFT_Autocannon_Incendiary_Turret.description>
+  <AFT_Autocannon_Incendiary_Gun.label>燃烧弹机炮</AFT_Autocannon_Incendiary_Gun.label>
+  <AFT_Autocannon_Incendiary_Gun.description>经过改装、可发射以化合燃料供能的燃烧弹的机炮。其爆炸弹会点燃目标与附近地形。</AFT_Autocannon_Incendiary_Gun.description>
+  <AFT_Bullet_IncendiaryAutocannon.label>燃烧弹机炮炮弹</AFT_Bullet_IncendiaryAutocannon.label>
+  <AFT_Bullet_IncendiaryAutocannon.description>装填化合燃料与燃烧装药的大口径炮弹。命中时产生小型燃烧爆炸，并点燃附近地形。</AFT_Bullet_IncendiaryAutocannon.description>
+</LanguageData>

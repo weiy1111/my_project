@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <AFT.AutoFireModeOn>自动射击模式：开启</AFT.AutoFireModeOn>
+  <AFT.AutoFireModeOff>自动射击模式：关闭（需要炮手）</AFT.AutoFireModeOff>
+  <AFT.CurrentOperator>当前炮手</AFT.CurrentOperator>
+  <AFT.ToggleAutoFire>自动射击模式</AFT.ToggleAutoFire>
+  <AFT.ToggleAutoFireDesc>开启后，炮塔无需炮手即可自动索敌并攻击敌对目标。关闭后，需要殖民者进入炮塔才能操作。</AFT.ToggleAutoFireDesc>
+  <AFT.EnterTurret>进入炮塔</AFT.EnterTurret>
+  <AFT.ExitTurret>离开炮塔</AFT.ExitTurret>
+  <AFT.ExitTurretDesc>离开炮塔并回到地面。</AFT.ExitTurretDesc>
+  <AFT.CannotUseNoPath>无法进入炮塔：没有可行路径</AFT.CannotUseNoPath>
+</LanguageData>
