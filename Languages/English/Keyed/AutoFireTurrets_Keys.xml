@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <AFT.AutoFireModeOn>Auto-fire mode: ON</AFT.AutoFireModeOn>
+  <AFT.AutoFireModeOff>Auto-fire mode: OFF - needs an operator</AFT.AutoFireModeOff>
+  <AFT.CurrentOperator>Operator</AFT.CurrentOperator>
+  <AFT.ToggleAutoFire>Auto-fire mode</AFT.ToggleAutoFire>
+  <AFT.ToggleAutoFireDesc>When enabled, this turret automatically acquires and fires at hostile targets without an operator. When disabled, a colonist must enter the turret to operate it.</AFT.ToggleAutoFireDesc>
+  <AFT.EnterTurret>Enter turret</AFT.EnterTurret>
+  <AFT.ExitTurret>Exit turret</AFT.ExitTurret>
+  <AFT.ExitTurretDesc>Leave the turret and return to the ground.</AFT.ExitTurretDesc>
+  <AFT.CannotUseNoPath>Cannot enter turret: no path</AFT.CannotUseNoPath>
+</LanguageData>
