@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <JobDef>
+    <defName>AFT_EnterTurret</defName>
+    <driverClass>AutoFireTurrets.JobDriver_EnterAutoFireTurret</driverClass>
+    <label>enter auto-fire turret</label>
+    <reportString>Manning turret.</reportString>
+  </JobDef>
+</Defs>
